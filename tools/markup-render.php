@@ -74,6 +74,11 @@ $render = array(
 	// The islands' stand-ins: the component's markup before it's drawn.
 	'stars'     => fn( $f ) => marccent_blocks_stars( $f['value'], $f['maximum'], $f['icon'] ),
 	'countdown' => fn( $f ) => marccent_blocks_countdown( 'gooid-1' ),
+	'statCard'  => fn( $f ) => marccent_blocks_stat_card( $f ),
+	'timeline'  => fn( $f ) => marccent_blocks_timeline( array_map( fn( $event ) => $event + array( 'icon' => 'circle' ), $f['events'] ) ),
+	// The reference's cells are the hexagons' text: each is a hexagon of the grid's own look, as a Hex flip's front is.
+	'hexGrid'   => fn( $f ) => marccent_blocks_hex_grid( $f['perRow'], array_map( fn( $cell ) => '<div class="shape-hexagon bg-gradient col-center">' . esc_html( $cell ) . '</div>', $f['cells'] ) ),
+	'hexFlip'   => fn( $f ) => marccent_blocks_hex_flip( $f['front'], $f['back'], $f['label'] ),
 );
 
 // Run directly: every case of the reference this server renders, as JSON.
