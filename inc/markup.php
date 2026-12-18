@@ -643,3 +643,88 @@ function marccent_blocks_price( array $p, ?callable $attributes = null ): string
 		'' !== $per ? '<span class="fs-50 text-muted self-end">/' . esc_html( $per ) . '</span>' : ''
 	);
 }
+
+/*
+ * The theme's layout widgets (components/widgets/layout.js): a StatCard (a number in a ring, its label and text; its
+ * actions, if any, in a row at the bottom), a Timeline with its items (the line trimmed at the first and the last),
+ * a HexGrid of hexagons on interlocking rows, and a HexFlip (a hexagon that turns over: front and back). The
+ * stand-ins for the stat-card, timeline, hex-grid and hex-flip islands, and the reference's cases (markup-render.php).
+ */
+
+// A StatCard. $fill: 0..100 (a progress ring) or null (a plain ring); $accent: the ring and icon in the gradient.
+function marccent_blocks_stat_card( array $c, string $actions = '' ): string {
+	$number = fn( $n ) => (string) ( 0 + $n ); // as JS writes a number: 60, 3.5
+	$fill   = isset( $c['fill'] ) && is_numeric( $c['fill'] ) ? sprintf( '<div class="shape-ring w-100" style="--ring-hole:85%%;background:conic-gradient(currentColor %s%%, transparent 0)"></div>', $number( $c['fill'] ) ) : '';
+	$ring   = ! empty( $c['accent'] ) ? 'linear-gradient(135deg, var(--primary), var(--secondary))' : 'color-mix(in srgb, currentColor 25%, transparent)';
+	$icon   = str_starts_with( (string) $c['icon'], 'fa-' ) ? $c['icon'] : 'fa-' . $c['icon'];
+	$value  = $c['value'] ?? '';
+	$label  = (string) ( $c['label'] ?? '' );
+	$text   = (string) ( $c['text'] ?? '' );
+	return sprintf(
+		'<div data-component="stat-card" class="cq grid cols-1 gap-lg text-center" style="min-height:7rem;color:var(--body-color);grid-template-rows:1fr auto"><div class="grid cols-1 gap-lg justify-center content-start"><div class="stack cq" style="width:min(70%%, 12rem);aspect-ratio:1;place-items:center"><div class="shape-ring w-100" style="--ring-hole:85%%;background:%s"></div>%s<i data-component="icon" class="fa-solid %s%s" aria-hidden="true" style="font-size:31cqi;--icon-size:1.2em"></i></div><div class="grid cols-1 gap-0 w-100">%s%s</div>%s</div>%s</div>',
+		esc_attr( $ring ),
+		$fill,
+		esc_attr( $icon ),
+		! empty( $c['accent'] ) ? ' text-gradient' : '',
+		'' !== (string) $value ? '<strong class="display-sm">' . esc_html( (string) $value ) . '</strong>' : '',
+		'' !== $label ? '<small class="text-truncate opacity-75">' . esc_html( $label ) . '</small>' : '',
+		'' !== $text ? '<div class="opacity-75">' . esc_html( $text ) . '</div>' : '',
+		'' !== $actions ? '<div class="row-wrap gap-sm w-100">' . $actions . '</div>' : ''
+	);
+}
+
+// A Timeline: $items are TimelineItem arrays (date, title, text, icon); the first and the last trim the line.
+function marccent_blocks_timeline( array $items ): string {
+	$last = count( $items ) - 1;
+	$out  = '';
+	foreach ( array_values( $items ) as $i => $item ) {
+		$line = 'width:2px;justify-self:center' . ( 0 === $i ? ';margin-top:1.25rem' : '' ) . ( $i === $last ? ';height:1.25rem' : '' );
+		$text = (string) ( $item['text'] ?? '' );
+		$icon = str_starts_with( (string) ( $item['icon'] ?? 'circle' ), 'fa-' ) ? $item['icon'] : 'fa-' . ( $item['icon'] ?? 'circle' );
+		$out .= sprintf(
+			'<li data-component="timeline-item" class="grid gap-0" style="grid-template-columns:2.5rem auto minmax(0, 1fr)"><div class="stack"><div class="bg-gradient h-100" style="%s"></div><div class="shape-hexagon bg-gradient col-center self-start" style="width:2.5rem"><i data-component="icon" class="fa-solid %s" aria-hidden="true" style="font-size:.8em"></i></div></div><div class="shape-triangle-left self-start bg-primary-tint" style="width:.75rem;margin-top:.85rem;margin-left:.5rem"></div><div class="round pad grid cols-1 gap-0 bg-primary-tint" style="margin-bottom:var(--space)"><small class="text-primary fw-bold">%s</small><strong>%s</strong>%s</div></li>',
+			esc_attr( $line ),
+			esc_attr( $icon ),
+			esc_html( (string) ( $item['date'] ?? '' ) ),
+			esc_html( (string) ( $item['title'] ?? '' ) ),
+			'' !== $text ? '<p class="opacity-75">' . esc_html( $text ) . '</p>' : ''
+		);
+	}
+	return '<ol data-component="timeline" class="list-plain grid cols-1 gap-0">' . $out . '</ol>';
+}
+
+// A HexGrid: $cells are the children's HTML, in order, on rows of $per_row hexagons (every other row starts half in).
+function marccent_blocks_hex_grid( int $per_row, array $cells, float $gap = 0.94, string $name = '' ): string {
+	$per_row = max( 1, $per_row );
+	$number  = fn( $n ) => (string) ( 0 + $n ); // as JS writes a number
+	$out     = '';
+	foreach ( array_values( $cells ) as $i => $cell ) {
+		$row = intdiv( $i, $per_row );
+		$col = ( $i % $per_row ) * 2 + $row % 2;
+		$out .= sprintf(
+			'<div class="grid" style="grid-row:%d / span 4;grid-column:%d / span 2;scale:%s">%s</div>',
+			$row * 3 + 1,
+			$col + 1,
+			$number( $gap ),
+			$cell
+		);
+	}
+	return sprintf(
+		'<div data-component="hex-grid"%s class="grid fixed gap-0" style="--cols:%d;grid-auto-rows:1fr">%s</div>',
+		'' !== $name ? ' data-name="' . esc_attr( $name ) . '"' : '',
+		$per_row * 2 + 1,
+		$out
+	);
+}
+
+// A HexFlip: a hexagon with a front and a back, the back turned away until it flips (hover, focus).
+function marccent_blocks_hex_flip( string $front, string $back, string $label = '', string $front_class = 'bg-gradient', string $back_class = 'bg-primary-darker' ): string {
+	return sprintf(
+		'<div data-component="hex-flip" class="grid" tabindex="0"%s style="transform-style:preserve-3d;transform:perspective(40rem) rotateY(0deg);transition:transform var(--duration-slow) ease-in-out;cursor:pointer"><div class="shape-hexagon col-center text-center %s" style="backface-visibility:hidden;grid-area:1 / 1">%s</div><div class="shape-hexagon col-center text-center pad-x-sm %s" style="backface-visibility:hidden;grid-area:1 / 1;transform:rotateY(180deg)">%s</div></div>',
+		'' !== $label ? ' aria-label="' . esc_attr( $label ) . '"' : '',
+		esc_attr( $front_class ),
+		esc_html( $front ),
+		esc_attr( $back_class ),
+		esc_html( $back )
+	);
+}
